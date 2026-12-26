@@ -256,7 +256,7 @@ def gpu_server():
                 "-m", str(model), "--host", sock, "--device", "CUDA0",
                 "-ngl", "all", "--fit", "off", "--no-host",
                 "-ot", ".*=CUDA0", "-c", "1024", "-b", "1024", "-ub", "1024",
-                "--parallel", "1", "--no-webui",
+                "--parallel", "1", "--no-webui", "-lv", "4",
             ], env=env, stdout=log, stderr=subprocess.STDOUT)
         try:
             deadline = time.monotonic() + 20

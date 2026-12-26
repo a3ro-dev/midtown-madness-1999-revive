@@ -24,3 +24,11 @@ python3 npc_director.py bench --samples 6
 ```
 
 The benchmark starts and stops the same private CUDA service used during play. It sends synthetic scenes and exits unsuccessfully if startup or any request fails. `python3 npc_director.py status` reads a telemetry snapshot. `run --no-d3` is available for deterministic-only bridge testing.
+
+On the locally extracted Arch llama.cpp bundle, the loader also needs a host backend for initialization. If it reports `make_cpu_buft_list: no CPU backend found`, run the following once from the inference folder (only if the target exists and the link is absent).
+
+```sh
+ln -s ../lib/ggml/libggml-cpu-x64.so usr/bin/libggml-cpu-x64.so
+```
+
+The CUDA placement check still requires full layer offload before issuing decisions. The release machine logged 13/13 on CUDA0. Three synthetic requests completed in 67.4, 46.2 and 46.5 ms. These figures exclude server startup and are separate from the game's frame time.
