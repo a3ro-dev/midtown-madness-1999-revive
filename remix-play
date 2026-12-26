@@ -1,0 +1,27 @@
+#!/bin/bash
+set -eu
+root=$(cd "$(dirname "$0")" && pwd)
+cd "$root"
+exec 9>"$root/session.lock"
+flock -n 9 || exit 0
+echo "1674cee6a79230a490aef4d36cbe865cd5055bef58ca7df1ab83949239f7c724  remix/Open1560.exe" | sha256sum -c --quiet || exit 1
+mode=7
+if [[ ${1:-} == fsr ]]; then mode=5; fi
+sed -i "0,/^ResChoice=/s/^ResChoice=.*/ResChoice=$mode/" remix/video.cfg
+if [[ -f remix/MM.LOCK ]]; then mv remix/MM.LOCK previous-session.lock; fi
+export PATH="$root/runtime/usr/bin:/usr/bin"
+export WINEPREFIX="$root/prefix" WINEDLLOVERRIDES='mscoree,mshtml,winemenubuilder.exe='
+export WINEDEBUG="${WINEDEBUG:-fixme-all}"
+export MESA_LOADER_DRIVER_OVERRIDE=zink GALLIUM_DRIVER=zink VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json
+./lighting >lighting.log 2>&1 &
+raypid=$!
+python3 "$root/npc_director.py" run --shm "$root/remix/npc.bin" >"$root/npc-director.log" 2>&1 9>&- &
+npcpid=$!
+cleanup() {
+    kill "$raypid" "$npcpid" 2>/dev/null || true
+    wait "$npcpid" 2>/dev/null || true
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+bwrap --ro-bind-try /run/udev /run/udev --unshare-net --unshare-pid --die-with-parent --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib /lib64 --ro-bind /etc /etc --dev-bind /dev /dev --ro-bind /sys /sys --proc /proc --tmpfs /tmp --ro-bind /tmp/.X11-unix /tmp/.X11-unix --ro-bind "$root" "$root" --bind "$root/home" "$HOME/.mm" --setenv HOME "$HOME/.mm" --bind "$root/prefix" "$root/prefix" --bind "$root/remix" "$root/remix" --dir "$XDG_RUNTIME_DIR" --ro-bind-try "$XDG_RUNTIME_DIR/pulse" "$XDG_RUNTIME_DIR/pulse" --unsetenv WAYLAND_DISPLAY --chdir "$root/remix" bash -c 'wine Open1560.exe -nomovie -heapsize 256 -joynav -maxfps 144 -afilter 16 -nonativeres -gldebug 0 -vsync && wineserver -w' >"$root/remix.log" 2>&1

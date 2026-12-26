@@ -1,0 +1,18 @@
+LIBRARY base.dll
+EXPORTS
+SDL_GL_SwapWindow
+SDL_GL_GetProcAddress
+SDL_GL_GetCurrentContext
+SDL_Log
+SDL_GetTicks
+SDL_GetGamepadButton
+SDL_GetGamepadAxis
+SDL_RumbleGamepad
+SDL_GamepadConnected
+SDL_GetGamepads
+SDL_OpenGamepad
+SDL_CloseGamepad
+SDL_free
+SDL_HasGamepad
+SDL_getenv
+SDL_AttachVirtualJoystick

@@ -1,0 +1,7 @@
+LIBRARY kernel32.dll
+EXPORTS
+GetModuleHandleA@4
+CreateFileA@28
+CreateFileMappingA@24
+MapViewOfFile@20
+CloseHandle@4

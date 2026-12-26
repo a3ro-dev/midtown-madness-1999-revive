@@ -1,0 +1,67 @@
+name: Build Win32 mod
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install Linux build tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang llvm lld glslang-tools imagemagick fonts-noto-core
+          echo 'REMIX_FONT=/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf' >> "$GITHUB_ENV"
+
+      - name: Install macOS build tools
+        if: runner.os == 'macOS'
+        run: |
+          brew install llvm lld glslang imagemagick
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
+          echo 'REMIX_FONT=/System/Library/Fonts/Supplemental/Arial Bold.ttf' >> "$GITHUB_ENV"
+
+      - uses: msys2/setup-msys2@v2
+        if: runner.os == 'Windows'
+        with:
+          msystem: CLANG64
+          update: true
+          install: >-
+            mingw-w64-clang-x86_64-python
+            mingw-w64-clang-x86_64-clang
+            mingw-w64-clang-x86_64-llvm
+            mingw-w64-clang-x86_64-lld
+            mingw-w64-clang-x86_64-glslang
+            mingw-w64-clang-x86_64-imagemagick
+
+      - name: Build and test on Linux or macOS
+        if: runner.os != 'Windows'
+        run: |
+          python3 packaging/build.py --package
+          python3 packaging/test_install.py
+
+      - name: Build and test on Windows
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          set -e
+          export REMIX_FONT="$(cygpath -m "$WINDIR")/Fonts/arialbd.ttf"
+          python packaging/build.py --package
+          python packaging/test_install.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: midtown-remix-${{ runner.os }}
+          path: build/midtown-remix-win32.zip
+          if-no-files-found: error
