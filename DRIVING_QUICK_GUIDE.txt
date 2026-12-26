@@ -1,0 +1,45 @@
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   QUICK GUIDE - What Those Driving Messages Mean
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🔴 "Engine stalled - Put in neutral and restart"
+   Your engine died. Press N (neutral), then I (ignition)
+
+🟡 "Coasting in neutral - Keep car in gear"  
+   Don't drive in neutral! Put it in a gear (1-5)
+
+🟡 "Engine lugging - Downshift"
+   Engine struggling. Shift DOWN (5→4→3)
+
+🟡 "Over-revving - Shift up"
+   Engine screaming. Shift UP (2→3→4→5)
+
+🟡 "Shifted mid-corner"
+   Don't change gears while turning. Shift BEFORE or AFTER
+
+🟢 "Excessive speed - Slow down"
+   You're speeding. Hit the brakes!
+
+🟢 "Hard braking - Anticipate stops"
+   Don't slam brakes. Look ahead and brake smoothly
+
+🟢 "Following too close"
+   You're tailgating. Back off, leave 2-3 seconds gap
+
+🟢 "Lane weaving - Maintain position"
+   You're drifting. Steer straight, stay in your lane
+
+🟢 "Use turn signal"
+   You forgot to signal. Use indicators before turning
+
+🟢 "Complete stop required"
+   You're doing "rolling stops". FULLY stop at signs
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📖 Full explanations in DRIVING_INSTRUCTIONS_EXPLAINED.md
+
+TIP: These are real-world good driving habits!
+     But if you just want to race, ignore them 😄
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
