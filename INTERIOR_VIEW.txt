@@ -1,0 +1,23 @@
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   HOW TO GET INTERIOR/COCKPIT VIEW (First-Person)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+🏎️  Press C key (or Y button on gamepad) 3-4 times
+
+That's it! Keep pressing C to cycle through camera views:
+  1. Far chase (behind car)
+  2. Near chase
+  3. Hood view
+  4. Interior view ← You want this one!
+  5. Cinematic views
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+Keyboard:  C = Change Camera
+Gamepad:   Y = Change Camera
+
+Look around while driving:
+  Insert/Delete = Look left/right
+  B button = Look back
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
