@@ -630,6 +630,12 @@ DMG_FN void dmgRecomputeEffects(DmgState *st) {
 
 /* ── Lifecycle: init, reset, repair ───────────────────────────────────── */
 
+DMG_FN float dmgDriverSteer(const DmgEffects *e, float input, float speed, float brake) {
+  float pull = e->steeringOffset * 1.8f + .09f * e->brakeBiasShift * dmgClamp(brake,0,1);
+  return dmgClamp(input * dmgClamp(e->steeringLockMul,.78f,1.f) +
+      dmgClamp(pull,-.14f,.14f) * dmgClamp(speed / 6.f,0,1), -1.f,1.f);
+}
+
 DMG_FN void dmgZeroEvent(DmgImpactEvent *ev) {
   ev->accepted = 0;
   ev->hitZone = DMG_ZONE_FRONT;

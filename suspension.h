@@ -100,6 +100,7 @@ static void road(Byte *sim, float speed, U now, U elapsed, int reset) {
   // are felt continuously through roadSlip in haptics(), not pulsed here.
   if (compression > .42f) {
     float size = bounded((compression - .32f) / 1.90f, .08f, 1.f);
+    if(size>.32f) CUE(kerb,.055f+.11f*size,0);
     addPulse(now, 18, 26 + (U)(size * 48.f), .14f + .40f * size,
              .04f + .12f * size, .05f * size, 0);
     nextRoad = now + 110;
@@ -109,7 +110,7 @@ static void road(Byte *sim, float speed, U now, U elapsed, int reset) {
 // with pending event pulses and push the result to the pad. Speeds are m/s,
 // rpm/redline in rev/min.
 static void haptics(Byte *sim, U now, float speed, float rpm, float redline,
-                    int reset) {
+                    int reset, float wobble, float radius) {
   float low = 0, high = 0, kmh = speed * 3.6f;
   float throttle = bounded(F(sim, 5760 + 92), 0.f, 1.f);
   float brake = bounded(F(sim, 6148), 0.f, 1.f);
@@ -128,6 +129,14 @@ static void haptics(Byte *sim, U now, float speed, float rpm, float redline,
     float grain = .90f + .10f * vSin(now * .031f) * vSin(now * .0117f + 1.3f);
     low += (.018f + .33f * s) * grain;
     high += (.012f + .13f * s) * grain;
+  }
+  // A flat spot passes through the contact patch once per wheel revolution.
+  static float phase;
+  if(reset) phase=0;
+  if(contactsNow && speed>1.f && wobble>.015f){
+    phase+=speed*bounded((now-previousTime)*.001f,0,.05f)/bounded(radius,.18f,.85f);
+    phase-=6.2831853f*(int)(phase/6.2831853f);
+    low+=.24f*wobble*smooth(.45f,1.f,vCos(phase))*smooth(1.f,6.f,speed);
   }
   // 2. Engine: throttle load + revs; very light idle tremble at standstill.
   {

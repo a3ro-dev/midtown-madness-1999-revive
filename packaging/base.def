@@ -16,3 +16,11 @@ SDL_free
 SDL_HasGamepad
 SDL_getenv
 SDL_AttachVirtualJoystick
+SDL_InitSubSystem
+SDL_OpenAudioDeviceStream
+SDL_ResumeAudioStreamDevice
+SDL_GetAudioStreamQueued
+SDL_FlushAudioStream
+SDL_ClearAudioStream
+SDL_PutAudioStreamData
+SDL_SetAudioStreamGain

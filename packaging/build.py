@@ -1,4 +1,5 @@
 """Build and optionally package the Win32 proxy on the current host."""
+import wave
 import argparse
 import json
 from pathlib import Path
@@ -28,6 +29,15 @@ def build():
     run("glslangValidator", "-S", "frag", "build/effect.frag")
     (DLL.parent / "shader.h").write_text(json.dumps(shader) + "\n", encoding="ascii")
 
+    with (DLL.parent / "samples.h").open("w") as header:
+        for cue in ("shift", "kerb", "relay", "crush", "dent"):
+            with wave.open(str(ROOT / "sfx" / (cue + ".wav"))) as wav:
+                if (wav.getframerate(), wav.getnchannels(), wav.getsampwidth()) != (24000, 1, 2):
+                    raise ValueError(cue)
+                pcm = wav.readframes(wav.getnframes())
+                if not 100 < len(pcm) <= 24000:
+                    raise ValueError(cue)
+                header.write("static const Byte sound_" + cue + "[]={" + ",".join(map(str, pcm)) + "};\n")
     run("clang", "--target=i686-windows-msvc", "-Os", "-ffreestanding",
         "-fno-stack-protector", "-c", "renderer.c", "-o", "build/mod.obj")
     run("lld-link", "/dll", "/noentry", "/nodefaultlib", "/machine:x86",

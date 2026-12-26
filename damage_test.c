@@ -372,6 +372,14 @@ int main(void) {
         st.writtenOff == 0 && st.stuckGear == -1,
         "100% repair restores factory state");
 
+  check(dmgDriverSteer(&st.effects,.5f,20,1)==.5f,"repair restores steering");
+  DmgEffects rack=st.effects;
+  rack.steeringOffset=.06f;
+  rack.brakeBiasShift=.4f;
+  check(dmgDriverSteer(&rack,0,0,1)==0,"stationary wheels do not drift");
+  check(dmgDriverSteer(&rack,0,20,1)>dmgDriverSteer(&rack,0,20,0),"uneven braking increases pull");
+  check(dmgDriverSteer(&rack,-1,20,1)<-.8f,"countersteering remains available");
+
   /* 12. Rear-engine car respects rear impact zone */
   DmgCarSpec rearSpec = beetleSpec();
   rearSpec.engineRear = 1;

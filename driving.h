@@ -59,6 +59,7 @@ static float absolute(float v) { return v < 0 ? -v : v; }
 static float bounded(float v, float a, float b) {
   return v < a ? a : v > b ? b : v;
 }
+#include "sfx.h"
 #include "suspension.h"
 #include "agent.h"
 #include "controls.h"
@@ -69,6 +70,7 @@ static float bounded(float v, float a, float b) {
 
 static VehState vehicle;
 static DmgState damageModel;
+static float damageBraking;
 static DmgVec3 priorLocalVelocity;
 static SigState signals;
 static SigOutput signalOutput;
@@ -181,7 +183,9 @@ static void updateSignals(Byte *s, U now, U elapsed, float speed, float rpm,
   in.flash_to_pass_held = (held >> CTRL_PAD_DPAD_DOWN) & 1;
   in.cmd_wiper_cycle = (pressed >> CTRL_PAD_DPAD_RIGHT) & 1;
   in.washer_held = (held >> CTRL_PAD_DPAD_LEFT) & 1;
+  int relay = signalOutput.dash_turn_left || signalOutput.dash_turn_right;
   sigStep(&signals, &in, 0, &signalOutput);
+  if (!reset && !relay && (signalOutput.dash_turn_left || signalOutput.dash_turn_right)) CUE(relay,.065f,0);
   if (!reset && signalOutput.haptic.triggered)
     addPulse(now, signalOutput.haptic.hold_ms, signalOutput.haptic.total_ms,
              signalOutput.haptic.low, signalOutput.haptic.high, 0, 0);
@@ -215,6 +219,7 @@ static void updateCar(void) {
     driveIdle(0, now);
     return;
   }
+  initSfx();
   int next = I(s, 5884 + 200);
   float speed = absolute(F(s, 6192)), damage = F(s, 6272), limit = F(s, 6292);
   float rpm = F(s, 5760 + 104), redline = F(s, 5760 + 40);
@@ -258,6 +263,9 @@ static void updateCar(void) {
     spec.drivetrainType = vehicle.spec->drivetrain;
     spec.yawInertia = vehicle.spec->yawInertia;
     spec.track = (vehicle.spec->trackFront + vehicle.spec->trackRear) * .5f;
+    spec.width = spec.track + .28f;
+    spec.length = spec.wheelbase + 1.55f;
+    spec.engineRear = vehicle.spec->id == VEH_CAR_VPFER;
     spec.numForwardGears = vehicle.spec->forwardGears;
     dmgInit(&damageModel, &spec);
   } else if (added > 0 && FIELD(short, s, 6238)) {
@@ -267,14 +275,18 @@ static void updateCar(void) {
       dmgApplyImpact(&damageModel, &impact, &impactEvent);
   }
   priorLocalVelocity = local;
+  damageBraking = F(s,6148);
   dmgStep(&damageModel, dt, F(s, 5852), speed, rpm / redline);
   updateSignals(s, now, elapsed, speed, rpm, next, reset);
-  if (impactEvent.accepted || added > limit * .002f) {
+  if (!reset && (impactEvent.accepted || added > limit * .002f)) {
     // Impact: heavy low thump with a sharp high crack, tail scales with force.
     quietUntil = now + 170;
     float strength =
         bounded(added / limit * 6.f + absolute(previousSpeed - speed) * .05f,
                 .12f, 1.f);
+    if (impactEvent.accepted && impactEvent.severity>strength) strength=impactEvent.severity;
+    if (strength > .48f) CUE(crush,.32f*strength,1);
+    else CUE(dent,.09f+.31f*strength,1);
     if (impactEvent.accepted)
       addPulse(now, 30, (U)bounded(impactEvent.durationMs, 55, 220),
                impactEvent.hapticThump, impactEvent.hapticScrape,
@@ -283,9 +295,13 @@ static void updateCar(void) {
       addPulse(now, 42, 60 + (U)(strength * 130.f),
                .30f + .68f * strength, .16f + .58f * strength,
                .22f * strength, .10f * strength);
-    SDL_Log("Drive: impact damage=%.1f strength=%d", added,
+    SDL_Log("Drive: impact zone=%d pull=%d power=%d damage=%.1f strength=%d",
+            impactEvent.accepted ? impactEvent.hitZone : -1,
+            (int)(damageModel.effects.steeringOffset*1000),
+            (int)(damageModel.effects.enginePower*100), added,
             (int)(strength * 100.f));
   } else if (next != gear) {
+    CUE(shift,I(s,5920)?.085f:.14f,0);
     // Gear engagement: every shift has a distinct, short mechanical feel.
     // Upshift = low clunk + high tick. Downshift = rev blip + low thump.
     // Neutral/reverse/engage-from-N = clicks and two-tap thunk.
@@ -315,7 +331,10 @@ static void updateCar(void) {
   if (rpm < redline * .78f)
     ready = 1;
   road(s, speed, now, now - previousTime, reset);
-  haptics(s, now, speed, rpm, redline, reset);
+  float wobble=0;
+  for(int i=0;i<4;i++)
+    if(damageModel.effects.wheelWobble[i]>wobble) wobble=damageModel.effects.wheelWobble[i];
+  haptics(s, now, speed, rpm, redline, reset,wobble,vehicle.spec->wheelRadius);
   agentCar(s, now, next, I(s, 5920), I(s, 5936), speed, rpm, redline, damage,
            limit, (float)elapsed, signalOutput.packed_bits, signalOutput.wiper_pos,
            I(image, 0x2d4858 + 100));
@@ -339,12 +358,17 @@ short axis(void *pad, int id) {
     stick[i + 1] = raw > (stick[i + 1] ? 10000 : 19000);
     return 0;
   }
+  DmgEffects *fx = &damageModel.effects;
+  int damaged = lastSim && !menu && previousDamage > 0;
+  if (damaged && id == 5 && raw > 0)
+    return (short)(raw * bounded(fx->enginePower * fx->transEfficiency,.55f,1.f));
   if (id != 0)
     return (short)raw;
   rawStick = raw;
-  if (virtualPad)
-    return (short)raw;
-  float steer = ctrlMapStickAxis(raw, .06f, 1.18f + .20f * steerSpeed);
+  if (virtualPad && !damaged) return (short)raw;
+  float steer = virtualPad ? raw/32768.f : ctrlMapStickAxis(raw, .06f, 1.18f + .20f * steerSpeed);
+  if (damaged)
+    steer = dmgDriverSteer(fx,steer,previousSpeed,damageBraking);
   return (short)(steer * (steer < 0 ? 32768.f : 32767.f));
 }
 _Bool button(void *pad, int id) {
