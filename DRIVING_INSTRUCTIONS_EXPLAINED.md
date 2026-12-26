@@ -15,9 +15,14 @@ The game includes a **driving school examiner** that gives you real-time feedbac
 - Releasing the clutch too fast from a stop
 
 **What to do:**
-1. Press **N** key (or use gear selector) to put the car in **Neutral**
+
+**On keyboard:**
+1. Press **N** key to put the car in **Neutral**
 2. Press **I** key to restart the ignition
 3. Put it back in 1st gear and go
+
+**On gamepad:** 🎮  
+Ignition controls are currently keyboard-only. Keep a keyboard nearby, OR use **automatic transmission** (which won't let you stall!). See [GAMEPAD_STALL_RECOVERY.md](GAMEPAD_STALL_RECOVERY.md) for full details.
 
 **Real-world meaning:** Like when you're learning stick-shift and the engine cuts out at a stop sign - you need to put it in neutral and turn the key again.
 

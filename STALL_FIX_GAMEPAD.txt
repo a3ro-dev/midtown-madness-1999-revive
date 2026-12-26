@@ -1,0 +1,27 @@
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+   🎮 GAMEPAD: What to do when engine stalls
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+❌ Ignition controls aren't mapped to gamepad yet
+
+✅ QUICK FIX: Keep keyboard nearby
+
+When you stall:
+  1. Press N key (neutral)
+  2. Press I key (restart)
+  3. Back to gamepad!
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+💡 BETTER SOLUTION: Use Automatic Transmission
+
+   Automatic = No stalling!
+   
+   You can still use LB/RB to shift manually,
+   but the game won't let you stall.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+📖 Full details: GAMEPAD_STALL_RECOVERY.md
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
