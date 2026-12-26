@@ -125,3 +125,15 @@ h2 { font-size: clamp(2.75rem, 6.2vw, 7rem); }
   .btn { border: 1px solid ButtonText; }
   a:focus-visible { outline-color: Highlight; }
 }
+
+.chapter-head, .setup-body { align-items: start; }
+h2 { font-size: clamp(1.9rem, 4.5vw, 5.4rem); }
+.roadmap { min-height: 100svh; }
+.roadmap .wrap { display: grid; grid-template-columns: 2fr 3fr; gap: 3rem; align-items: center; }
+.roadmap .shot { height: auto; }
+@media (max-width: 750px) {
+  .hero { min-height: calc(100svh - var(--header-height)); }
+  .hero-inner { flex: 1; align-items: center; }
+  .roadmap .wrap { grid-template-columns: 1fr; gap: 2rem; }
+  .specs dd { font-size: 1.85rem; }
+}

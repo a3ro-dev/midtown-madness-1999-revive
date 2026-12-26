@@ -65,3 +65,12 @@ jobs:
           name: midtown-remix-${{ runner.os }}
           path: build/midtown-remix-win32.zip
           if-no-files-found: error
+
+      - name: Exercise controls, damage, signals, vehicles and traffic
+        if: runner.os == 'Linux'
+        run: |
+          for test in controls_test damage_test signals_test vehicle_test test_npc; do
+            gcc -O2 -DNPC_HOST_TEST "$test.c" -lm -o "build/$test"
+            "build/$test"
+          done
+          python3 -m unittest school_test test_npc
