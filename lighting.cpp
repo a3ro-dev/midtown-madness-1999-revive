@@ -12,7 +12,7 @@
 using namespace std;
 using U=uint32_t;
 constexpr U N=384*216;
-struct Frame {U request,done;float camera[16];U rgba[N];};
+struct Frame {U request,done;float camera[16];U rgba[N],refl[N],uv[N];char car[16];float pose[17][12];U count;};
 #define CHECK(expr) do { VkResult r=(expr); if (r!=VK_SUCCESS){fprintf(stderr,"%s failed (%d)\n",#expr,r);exit(1);} }while(0)
 VkDevice device;
 VkPhysicalDevice gpu;
@@ -49,6 +49,16 @@ void submit(){
  CHECK(vkQueueSubmit(queue,1,&s,VK_NULL_HANDLE));CHECK(vkQueueWaitIdle(queue));
 }
 U alignment;
+VkAccelerationStructureBuildGeometryInfoKHR sceneBuild{};
+void recordScene(U count){
+ VkAccelerationStructureBuildRangeInfoKHR range{count};auto ptr=&range;
+ CmdBuildAccelerationStructuresKHR(cmd,1,&sceneBuild,&ptr);
+ VkMemoryBarrier barrier{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+ barrier.srcAccessMask=VK_ACCESS_ACCELERATION_STRUCTURE_WRITE_BIT_KHR;
+ barrier.dstAccessMask=VK_ACCESS_ACCELERATION_STRUCTURE_READ_BIT_KHR;
+ vkCmdPipelineBarrier(cmd,VK_PIPELINE_STAGE_ACCELERATION_STRUCTURE_BUILD_BIT_KHR,
+     VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,0,1,&barrier,0,nullptr,0,nullptr);
+}
 VkAccelerationStructureKHR build(VkAccelerationStructureGeometryKHR &geom,U count,VkAccelerationStructureTypeKHR type){
  VkAccelerationStructureBuildGeometryInfoKHR b{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_BUILD_GEOMETRY_INFO_KHR};
  b.type=type;b.geometryCount=1;b.pGeometries=&geom;b.flags=VK_BUILD_ACCELERATION_STRUCTURE_PREFER_FAST_TRACE_BIT_KHR;
@@ -61,6 +71,7 @@ VkAccelerationStructureKHR build(VkAccelerationStructureGeometryKHR &geom,U coun
  CHECK(CreateAccelerationStructureKHR(device,&ci,nullptr,&b.dstAccelerationStructure));
  b.scratchData.deviceAddress=(scratch.address+alignment-1)&~VkDeviceAddress(alignment-1);
  VkAccelerationStructureBuildRangeInfoKHR range{count};auto ptr=&range;
+ if(type==VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR){sceneBuild=b;return b.dstAccelerationStructure;}
  begin();CmdBuildAccelerationStructuresKHR(cmd,1,&b,&ptr);submit();return b.dstAccelerationStructure;
 }
 vector<U> readFile(const char* name){
@@ -93,19 +104,39 @@ int main(int argc,char**){
  VkCommandPool pool;CHECK(vkCreateCommandPool(device,&pci,nullptr,&pool));
  VkCommandBufferAllocateInfo cai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,nullptr,pool,VK_COMMAND_BUFFER_LEVEL_PRIMARY,1};CHECK(vkAllocateCommandBuffers(device,&cai,&cmd));
  auto raw=readFile("chicago.xyz");
+ if(raw.empty() || raw.size()%9)return 6;
+ struct Model {char name[16];U count,offset; VkDeviceAddress address;};
+ vector<Model> models;
+ auto cars=readFile("cars.xyz");
+ for(size_t i=0;i<cars.size();){
+   if(cars.size()-i<5)return 7;
+   Model m{};memcpy(m.name,&cars[i],16);m.name[15]=0;m.count=cars[i+4];i+=5;
+   if(!m.count || m.count>100000 || cars.size()-i<m.count*9)return 7;
+   m.offset=raw.size();if(m.offset>0xffffff)return 7;
+   raw.insert(raw.end(),cars.begin()+i,cars.begin()+i+m.count*9);
+   models.push_back(m);i+=m.count*9;
+ }
  constexpr U input=VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR;
  Buffer verts(raw.size()*4,input|VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);memcpy(verts.data,raw.data(),verts.size);
  VkAccelerationStructureGeometryKHR geo{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_KHR};geo.geometryType=VK_GEOMETRY_TYPE_TRIANGLES_KHR;geo.flags=VK_GEOMETRY_OPAQUE_BIT_KHR;
  auto &tri=geo.geometry.triangles;tri.sType=VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_TRIANGLES_DATA_KHR;
  tri.vertexFormat=VK_FORMAT_R32G32B32_SFLOAT;tri.vertexData.deviceAddress=verts.address;tri.vertexStride=12;tri.maxVertex=raw.size()/3-1;tri.indexType=VK_INDEX_TYPE_NONE_KHR;
- auto blas=build(geo,raw.size()/9,VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR);
+ auto blas=build(geo,models.front().offset/9,VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR);
  VkAccelerationStructureDeviceAddressInfoKHR ai{VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_DEVICE_ADDRESS_INFO_KHR,nullptr,blas};
  VkAccelerationStructureInstanceKHR inst{};for(int k=0;k<3;k++)inst.transform.matrix[k][k]=1;
  inst.mask=255;inst.accelerationStructureReference=GetAccelerationStructureDeviceAddressKHR(device,&ai);
- Buffer instances(sizeof inst,input);memcpy(instances.data,&inst,sizeof inst);
+ for(auto &m:models){
+   tri.vertexData.deviceAddress=verts.address+m.offset*4;
+   tri.maxVertex=m.count*3-1;
+   ai.accelerationStructure=build(geo,m.count,VK_ACCELERATION_STRUCTURE_TYPE_BOTTOM_LEVEL_KHR);
+   m.address=GetAccelerationStructureDeviceAddressKHR(device,&ai);
+ }
+ Buffer instances(18*sizeof inst,input);
+ auto objects=(VkAccelerationStructureInstanceKHR*)instances.data;
+ objects[0]=inst;
  geo.geometryType=VK_GEOMETRY_TYPE_INSTANCES_KHR;geo.geometry.instances={VK_STRUCTURE_TYPE_ACCELERATION_STRUCTURE_GEOMETRY_INSTANCES_DATA_KHR,nullptr,VK_FALSE,{instances.address}};
- auto tlas=build(geo,1,VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR);
- Buffer image(N*4,VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
+ auto tlas=build(geo,18,VK_ACCELERATION_STRUCTURE_TYPE_TOP_LEVEL_KHR);
+ Buffer image(N*12,VK_BUFFER_USAGE_STORAGE_BUFFER_BIT);
  VkDescriptorSetLayoutBinding binds[3]{};for(U i=0;i<3;i++)binds[i]={i,i?VK_DESCRIPTOR_TYPE_STORAGE_BUFFER:VK_DESCRIPTOR_TYPE_ACCELERATION_STRUCTURE_KHR,1,VK_SHADER_STAGE_COMPUTE_BIT};
  VkDescriptorSetLayoutCreateInfo dsl{VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,nullptr,0,3,binds};
  VkDescriptorSetLayout layout;CHECK(vkCreateDescriptorSetLayout(device,&dsl,nullptr,&layout));
@@ -127,20 +158,39 @@ int main(int argc,char**){
  VkComputePipelineCreateInfo pc{VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO};
  pc.stage={VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,nullptr,0,VK_SHADER_STAGE_COMPUTE_BIT,module,"main"};pc.layout=pl;
  VkPipeline pipeline;CHECK(vkCreateComputePipelines(device,VK_NULL_HANDLE,1,&pc,nullptr,&pipeline));
- int fd=open("remix/light.bin",O_CREAT|O_RDWR|O_TRUNC,0600);if(fd<0||ftruncate(fd,sizeof(Frame)))return 4;
+ int fd=open("remix/scene3.bin",O_CREAT|O_RDWR,0600);if(fd<0||ftruncate(fd,sizeof(Frame)))return 4;
  auto frame=(Frame*)mmap(0,sizeof(Frame),PROT_READ|PROT_WRITE,MAP_SHARED,fd,0);
  if(frame==MAP_FAILED)return 5;
- printf("Ready: %zu city triangles\n",raw.size()/9);
+ memset(frame,0,sizeof(Frame));
+ printf("Ready: %zu city triangles\n",size_t(models.front().offset/9));
  if(argc>1){float sample[]={1,0,0,1,0,1,0,1.77,0,0,1,0,10,3,415,0};memcpy(frame->camera,sample,64);frame->request=1;}
  for(;;){
  U req=__atomic_load_n(&frame->request,__ATOMIC_ACQUIRE);
  if(req==frame->done){usleep(300);continue;}
  float camera[16];memcpy(camera,frame->camera,64);
- begin();vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipeline);vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pl,0,1,&ds,0,nullptr);
+ U active=1;
+ for(U i=0;i<min(frame->count,17u);i++){
+   // The NPC bridge supplies poses but no model names. Use a compact traffic proxy.
+   const char *name=i?"vacompact":frame->car;
+   for(auto &m:models)if(!strncmp(m.name,name,16)){
+     auto &obj=objects[active];obj=inst;
+     obj.instanceCustomIndex=m.offset;obj.accelerationStructureReference=m.address;
+     bool valid=true;
+     for(int r=0;r<3;r++)for(int c=0;c<4;c++){
+       float v=frame->pose[i][3*c+r];valid &= fabs(v)<(c==3?10000.f:1.01f);
+       obj.transform.matrix[r][c]=v;
+     }
+     if(valid)active++;
+     break;
+   }
+ }
+ begin();recordScene(active);vkCmdBindPipeline(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pipeline);vkCmdBindDescriptorSets(cmd,VK_PIPELINE_BIND_POINT_COMPUTE,pl,0,1,&ds,0,nullptr);
  vkCmdPushConstants(cmd,pl,VK_SHADER_STAGE_COMPUTE_BIT,0,64,camera);vkCmdDispatch(cmd,48,27,1);submit();
- memcpy(frame->rgba,image.data,image.size);__atomic_store_n(&frame->done,req,__ATOMIC_RELEASE);
+ memcpy(frame->rgba,image.data,N*4);memcpy(frame->refl,(U*)image.data+N,N*4);memcpy(frame->uv,(U*)image.data+2*N,N*4);__atomic_store_n(&frame->done,req,__ATOMIC_RELEASE);
  if(req%600==1){
  U hits=count_if(frame->rgba,frame->rgba+N,[](U v){return v!=0;});
+ printf("scene %.15s: %u instances, %zu vehicle pixels\n",frame->car,active,
+    size_t(count_if(frame->refl,frame->refl+N,[](U v){return (v>>24)==255;})));
  printf("frame %u: %u hits, eye %.1f %.1f %.1f projection %.3f %.3f\n",req,hits,camera[12],camera[13],camera[14],camera[3],camera[7]);
  if(argc>1)return hits?0:6;
  }

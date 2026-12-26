@@ -6,33 +6,70 @@ layout(binding=1,std430) readonly buffer Mesh {float xyz[];};
 layout(binding=2,std430) writeonly buffer Image {uint pixels[];};
 layout(push_constant) uniform Camera {vec4 right,up,back,eye;} view;
 vec3 position(int i){return vec3(xyz[i],xyz[i+1],xyz[i+2]);}
-float hit(vec3 o,vec3 d,out int id){
+const vec3 sun=normalize(vec3(.61,1.,-.46));
+struct Surface {vec3 p,n; bool car;};
+bool trace(vec3 o,vec3 d,out Surface s){
     rayQueryEXT q;
-    rayQueryInitializeEXT(q,city,gl_RayFlagsOpaqueEXT,255,o,.06,d,520.);
+    rayQueryInitializeEXT(q,city,gl_RayFlagsOpaqueEXT,255,o,.025,d,520.);
     while(rayQueryProceedEXT(q)){}
-    if(rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT){id=-1;return 520.;}
-    id=rayQueryGetIntersectionPrimitiveIndexEXT(q,true)*9;
-    return rayQueryGetIntersectionTEXT(q,true);
+    if(rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT)return false;
+    int base=rayQueryGetIntersectionInstanceCustomIndexEXT(q,true);
+    int i=base+rayQueryGetIntersectionPrimitiveIndexEXT(q,true)*9;
+    vec3 a=position(i);
+    vec3 n=mat3(rayQueryGetIntersectionObjectToWorldEXT(q,true))*cross(position(i+3)-a,position(i+6)-a);
+    s.n=normalize(dot(n,d)>0.?-n:n);
+    s.p=o+rayQueryGetIntersectionTEXT(q,true)*d+s.n*.018;
+    s.car=base!=0;
+    return true;
+}
+float direct(Surface s){
+    if(dot(s.n,sun)<=0.)return 0.;
+    rayQueryEXT q;
+    rayQueryInitializeEXT(q,city,gl_RayFlagsOpaqueEXT|gl_RayFlagsTerminateOnFirstHitEXT,255,s.p,.015,sun,520.);
+    while(rayQueryProceedEXT(q)){}
+    return rayQueryGetIntersectionTypeEXT(q,true)==gl_RayQueryCommittedIntersectionNoneEXT?dot(s.n,sun):0.;
+}
+vec3 sky(vec3 d){
+    return mix(vec3(.86,.9,.96),vec3(.24,.48,.8),clamp(d.y,0.,1.))
+         +vec3(1.,.87,.64)*pow(max(dot(sun,d),0.),96.);
+}
+vec3 bounce(Surface s){
+    // Approximate albedo for surfaces outside the original game's color buffer.
+    vec3 base=s.car?vec3(.32,.34,.39):mix(vec3(.58,.53,.47),vec3(.23,.24,.26),max(s.n.y,0.));
+    return base*(vec3(.33,.39,.5)+vec3(1.,.92,.82)*direct(s));
 }
 void main(){
     ivec2 p=ivec2(gl_GlobalInvocationID.xy);
     vec2 uv=(vec2(p)+.5)/vec2(384.,216.)*2.-1.;
     vec3 dir=normalize(view.right.xyz*uv.x/view.right.w+view.up.xyz*uv.y/view.up.w-view.back.xyz);
-    int i;
-    float t=hit(view.eye.xyz,dir,i);
-    vec4 result=vec4(0);
-    if(i>=0){
-        vec3 a=position(i);
-        vec3 n=normalize(cross(position(i+3)-a,position(i+6)-a));
-        if(dot(n,dir)>0.)n=-n;
-        vec3 point=view.eye.xyz+t*dir+n*.055;
-        vec3 sun=normalize(vec3(.61,1.,-.46));
-        int other;
-        float shadow=hit(point,sun,other);
-        float light=other<0?max(dot(n,sun),0.):0.;
-        float bounce=hit(point,reflect(dir,n),other);
-        float sky=other<0?1.:smoothstep(0.,200.,bounce);
-        result=vec4(light,sky,max(n.y,0.),1.);
+    Surface s,b;
+    vec2 projected=vec2(0);
+    vec4 light=vec4(0),reflection=vec4(0);
+    if(trace(view.eye.xyz,dir,s)){
+        vec3 r=reflect(dir,s.n);
+        vec3 radiance=sky(r);
+        if(trace(s.p,r,b)){
+            radiance=bounce(b);
+            // Fetch the game's material only if the mirror hit is visible to the camera.
+            vec3 delta=b.p-view.eye.xyz;
+            float depth=-dot(view.back.xyz,delta);
+            if(depth>.1 && dot(delta,b.n)<0.){
+                vec2 q=.5+.5*vec2(dot(view.right.xyz,delta)*view.right.w,
+                                  dot(view.up.xyz,delta)*view.up.w)/depth;
+                if(all(greaterThan(q,vec2(.03))) && all(lessThan(q,vec2(.97)))){
+                    Surface nearest;
+                    if(trace(view.eye.xyz,normalize(delta),nearest) && distance(nearest.p,b.p)<.4)
+                        projected=q;
+                }
+            }
+        }
+        vec3 hemi=normalize(s.n+vec3(-.42,.58,.19));
+        vec3 indirect=trace(s.p,hemi,b)?bounce(b):sky(hemi);
+        light=vec4(direct(s),dot(indirect,vec3(.21,.72,.07)),max(s.n.y,0.),1.);
+        reflection=vec4(radiance,s.car?1.:.65);
     }
-    pixels[p.y*384+p.x]=packUnorm4x8(result);
+    int k=p.y*384+p.x;
+    pixels[k]=packUnorm4x8(light);
+    pixels[k+384*216]=packUnorm4x8(reflection);
+    pixels[k+2*384*216]=packUnorm2x16(projected);
 }

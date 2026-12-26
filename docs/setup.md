@@ -41,4 +41,21 @@ The existing root-level `remix-play` expects `runtime/`, `prefix/`, `home/`, `re
 `build-lighting.sh` writes into the game root and executes a lighting self-test; it also expects Vulkan headers under `build/vk/usr/include`. It is separate from `build.sh` and is not a portable dependency installer.
 
 
-For optional Linux lighting, install Vulkan development headers, a C++ compiler and glslangValidator. With the game closed and the directory layout above, run `python3 geometry.py` with NumPy installed, then `bash build-lighting.sh`. The test writes a sample camera into the lighting exchange file. Place `remix-play` and `npc_director.py` side by side in the game root. See [GPU setup](../NPC.md). To check live lighting, compare increasing frame numbers in `lighting.log` with `RTX: received frame` in `remix.log` while driving.
+For optional Linux lighting, install Vulkan development headers, a C++ compiler and glslangValidator. With the game closed and the directory layout above, run `python3 geometry.py` with NumPy installed, then follow the vehicle build steps below to supply cars.xyz before running `bash build-lighting.sh`. The test writes a sample camera into the lighting exchange file. Place `remix-play` and `npc_director.py` side by side in the game root. See [GPU setup](../NPC.md). To check live lighting, compare increasing frame numbers in `lighting.log` with `RTX: received frame` in `remix.log` while driving.
+
+### Local experimental vehicle and lighting build
+
+Keep the game closed and save copies of the working archive, DLL, lighting executable, shader and any previous cars.xyz. Start with a texture-tuned archive that has never been through the mesh rebuild. Use the same source revision for all components. From this checkout run the following commands on the Linux test layout.
+
+```bash
+set -e
+root="$HOME/Games/MidtownMadness"
+python3 rebuild.py "$root/remix/core.ar" build/next
+cp build/next/cars.xyz "$root/"
+python3 geometry.py
+bash build-lighting.sh
+bash build.sh
+cp build/next/core.ar "$root/remix/"
+```
+
+If the game exits when loading a vehicle, restore the saved files together. If the log reports only one instance during a drive, check the selected model and the NPC bridge. The Linux lighting worker requires the locally generated files and an NVIDIA Vulkan ray-query device. The GitHub v1.0.0 download predates this experiment.

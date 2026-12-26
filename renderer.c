@@ -169,12 +169,15 @@ static void render(void) {
   }
   UseProgram(program);
   BindVertexArray(vao);
-  int oldLight;
+  int oldLight, oldReflection, oldUV;
+  GetIntegeri_v(0x8069, 4, &oldUV);
+  GetIntegeri_v(0x8069, 3, &oldReflection);
   GetIntegeri_v(0x8069, 2, &oldLight);
   int live = !sidebar && traceScene();
   if (live)
     BindTextureUnit(2, lighting);
-  Uniform4f(1, live, image ? I(image, 0x2d4858 + 104) : 0, 0, 0);
+  if(live){BindTextureUnit(3,reflection); BindTextureUnit(4,projectUV);}
+  Uniform4f(1, live, image ? I(image, 0x2d4858 + 104) : 0, live, 0);
 
   int inCar = !sidebar && lastSim;
   int showHints = inCar && (now - entered < 9500 || previousSpeed < .7f);
@@ -251,7 +254,7 @@ static void render(void) {
   Disable(0xBE2);
   BlendFuncSeparate(blend[0], blend[1], blend[2], blend[3]);
   BlendEquationSeparate(blend[4], blend[5]);
-  if(live)BindTextureUnit(2,oldLight);
+  if(live){BindTextureUnit(2,oldLight); BindTextureUnit(3,oldReflection); BindTextureUnit(4,oldUV);}
   BindVertexArray(v);
   UseProgram(p);
   Viewport(view[0], view[1], view[2], view[3]);

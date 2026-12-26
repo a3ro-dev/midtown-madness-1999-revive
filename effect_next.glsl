@@ -30,6 +30,7 @@
 
 layout(binding=2) uniform sampler2D lighting;
 layout(binding=3) uniform sampler2D rtRefl;
+layout(binding=4) uniform sampler2D hitUV;
 
 layout(location=0) uniform vec4 drive;
 layout(location=1) uniform vec4 rt;
@@ -527,10 +528,20 @@ void main() {
     vec4 lSample = vec4(0.0);
     float rtMask = 0.0;
     float carMask = 1.0 - smoothstep(0.75, 1.08, length((uv - vec2(0.5, 0.39)) / vec2(0.132, 0.205)));
+    vec4 specular = vec4(0.);
     if (rt.x > 0.5 && invHud > 0.01) {
         lSample = texture(lighting, uv);
         float valid = (rt.w > 0.5) ? step(0.10, lSample.a) : smoothstep(0.5, 1.0, lSample.a);
-        rtMask = (1.0 - carMask) * valid * invHud;
+        rtMask = valid * invHud * notSky;
+        if (rt.z > .5) {
+            specular = texture(rtRefl,uv);
+            vec2 q = texture(hitUV,uv).rg;
+            if(q.x>.01 && q.y>.12 && q.y<.84)
+                specular.rgb=mix(specular.rgb,textureLod(scene,q,0.).rgb,.76);
+            float paint = smoothstep(.74,.98,specular.a);
+            float gloss = mix(.12,.28,1.-abs(lSample.b));
+            rgb = mix(rgb,specular.rgb,gloss*paint*rtMask*(rt.y==3.0?.22:1.));
+        }
     }
 
     // --- 2. Physically motivated wet-road reflection & dry asphalt clearcoat ---
@@ -557,8 +568,9 @@ void main() {
 
         if (rt.z > 0.5 && rtMask > 0.01) {
             // Optional upgraded binding=3 RT reflection texture (RGB=color, A=confidence)
-            vec4 reflRT = texture(rtRefl, uv);
-            float rStr = (wet > 0.5 ? 0.62 : 0.16) * fresnel * reflRT.a * roadMask;
+            vec4 reflRT = specular;
+            float rStr = (wet > 0.5 ? .18 + .75*fresnel : .025 + .19*fresnel) * roadMask
+                * rtMask * step(.3,reflRT.a) * (rt.y==3.0?.28:1.);
             rgb = mix(rgb * (wet > 0.5 ? 0.86 : 0.98), reflRT.rgb, clamp(rStr, 0.0, 0.46));
         } else if (wet > 0.5) {
             // Graceful fallback: subtle screen-space wet puddle reflection + rain ripples
@@ -597,7 +609,7 @@ void main() {
             vec3 daylight = (rt.y == 3.0)
                           ? mix(vec3(0.80, 0.82, 0.88), vec3(1.02, 1.00, 0.96), lSample.g)
                           : mix(vec3(0.73, 0.79, 0.90), vec3(1.11, 1.07, 1.01), lSample.r);
-            rgb *= mix(vec3(1.0), daylight, rtMask * 0.72);
+            rgb *= mix(vec3(1.0), daylight * (.84 + .25*lSample.g), rtMask * .86);
             float spec = (wet > 0.5 ? 0.12 : 0.032) * lSample.g * lSample.b * rtMask * neutral * asphaltLuma;
             rgb += vec3(0.54, 0.68, 0.90) * spec;
         }
