@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="sharp" data-buttons="block" data-motion="on">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="page-type" content="software">
+  <meta name="site-kind" content="gaming">
+  <title>Midtown Madness Remix</title>
+  <meta name="description" content="Drive the original Chicago in Midtown Madness Remix, a single-player Linux mod for the 1999 arcade racer.">
+  <meta name="theme-color" content="#151610">
+  <link rel="canonical" href="https://a3ro-dev.github.io/midtown-madness-1999-revive/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Midtown Madness Remix">
+  <meta property="og:description" content="The 1999 Chicago arcade racer, running on Linux.">
+  <meta property="og:url" content="https://a3ro-dev.github.io/midtown-madness-1999-revive/">
+  <meta property="og:image" content="https://a3ro-dev.github.io/midtown-madness-1999-revive/og.png">
+  <meta property="og:image:alt" content="Midtown Madness Remix title beside a yellow Beetle racing in Chicago">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preload" href="assets/anybody.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" as="image" href="assets/chicago.webp" imagesrcset="assets/chicago-small.webp 960w, assets/chicago.webp 1920w" imagesizes="100vw">
+  <link rel="stylesheet" href="assets/motion/motion.css">
+  <link rel="stylesheet" href="styles.css">
+  <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+  <script type="module" src="assets/motion/motion.js"></script>
+  <script type="module" src="assets/moments/moments.js"></script>
+</head>
+<body>
+<!-- Gaming: photo hero, Anybody and Onest, asphalt and lane yellow, block actions, media band, dark footer, counter-rolls. -->
+<a href="#main" class="skip-link">Skip to content</a>
+<header class="header" id="top">
+  <div class="wrap header-inner">
+    <a class="brand" href="#top" aria-label="Midtown Madness Remix home"><span class="mark" aria-hidden="true"></span><span>Midtown Madness <b>Remix</b></span></a>
+    <nav aria-label="Main navigation">
+      <a href="#chicago">Chicago</a>
+      <a href="#setup">Setup</a>
+      <a href="#roadmap">Roadmap</a>
+    </nav>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+  <section class="hero hero--photo" data-enter aria-labelledby="title">
+    <img class="hero__bg" data-visual src="assets/chicago.webp" srcset="assets/chicago-small.webp 960w, assets/chicago.webp 1920w" sizes="100vw" width="1920" height="1080" fetchpriority="high" alt="A yellow Beetle drives down the center of a downtown Chicago street toward a checkpoint.">
+    <div class="wrap hero-inner">
+      <div class="hero-copy">
+        <div class="lane" aria-hidden="true"></div>
+        <p class="eyebrow">Chicago · Arcade racing · 1999</p>
+        <h1 id="title" data-enter-whole>Midtown<br>Madness <em>Remix</em></h1>
+        <p class="hero__lead">Take the streets of Chicago for a spin in a single-player Linux mod for the 1999 arcade racer.</p>
+        <div class="hero__actions">
+          <a class="btn btn--primary" href="https://github.com/a3ro-dev/midtown-madness-1999-revive/blob/main/packaging/README.md">Read the setup guide <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter city" id="chicago" aria-labelledby="city-title" style="--h:1">
+    <div class="wrap">
+      <div class="chapter-head">
+        <h2 id="city-title">Chicago, at<br>street level.</h2>
+        <p>Take a Beetle through downtown, pick a checkpoint race, or spend an evening in Cruise. The Remix uses the city, cars and races from your original game files.</p>
+      </div>
+      <div class="gallery">
+        <img class="shot" src="assets/streets.webp" width="1440" height="810" loading="lazy" alt="A Beetle approaches broad crosswalks under Chicago’s elevated track.">
+        <img class="shot" src="assets/pursuit.webp" width="1440" height="810" loading="lazy" alt="A red Beetle mounts the sidewalk and throws up tire smoke.">
+        <img class="shot" src="assets/overhead.webp" width="960" height="540" loading="lazy" alt="An overhead camera looks down on the yellow Beetle between crosswalks.">
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter setup" id="setup" aria-labelledby="setup-title" style="--h:1">
+    <div class="wrap">
+      <div class="chapter-head">
+        <h2 id="setup-title">Set up<br>the Remix.</h2>
+        <div>
+          <p>Bring your own copy of Midtown Madness. The mod runs Open1560 under Wine and adds widescreen output, analog controller tuning, and event-driven rumble.</p>
+          <a class="btn btn--primary" href="https://github.com/a3ro-dev/midtown-madness-1999-revive/blob/main/packaging/README.md">Read the setup guide <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <div class="setup-body">
+        <img class="shot menu-shot" src="assets/menu.webp" width="1152" height="648" loading="lazy" alt="The original Midtown Madness title menu alongside the Remix controller panel.">
+        <dl class="specs" data-moment="counter-rolls">
+          <div><dt>Original release</dt><dd data-count>1999</dd></div>
+          <div><dt>Open1560 build</dt><dd data-count>104</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="chapter roadmap" id="roadmap" aria-labelledby="roadmap-title" style="--h:1">
+    <div class="wrap">
+      <h2 id="roadmap-title">Multiplayer<br>is next.</h2>
+      <div class="lane" aria-hidden="true"></div>
+      <p>The current build is single-player. Multiplayer is the next milestone.</p>
+      <a class="btn btn--primary" href="https://github.com/a3ro-dev/midtown-madness-1999-revive">View the repository <span aria-hidden="true">↗</span></a>
+    </div>
+  </section>
+</main>
+<footer class="footer">
+  <div class="wrap">
+    <a class="brand" href="#top"><span class="mark" aria-hidden="true"></span>Midtown Madness Remix</a>
+    <p>Unofficial mod. Screenshots from Midtown Madness, originally developed by Angel Studios and published by Microsoft.</p>
+  </div>
+</footer>
+</body>
+</html>
